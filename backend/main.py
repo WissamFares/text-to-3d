@@ -39,7 +39,8 @@ class EditRequest(GenerateRequest):
     pieces: Pieces
 
 
-@app.get("/model")
+# exclude_none: a piece without attached_to is sent without that field.
+@app.get("/model", response_model_exclude_none=True)
 def get_model() -> Pieces:
     try:
         data = json.loads(MODEL_FILE.read_text(encoding="utf-8"))
@@ -54,7 +55,7 @@ def get_model() -> Pieces:
     raise HTTPException(status_code=500, detail=message)
 
 
-@app.post("/generate")
+@app.post("/generate", response_model_exclude_none=True)
 def generate(request: GenerateRequest) -> Pieces:
     try:
         return generate_pieces(request.prompt)
@@ -62,7 +63,7 @@ def generate(request: GenerateRequest) -> Pieces:
         raise HTTPException(status_code=error.status_code, detail=error.message)
 
 
-@app.post("/edit")
+@app.post("/edit", response_model_exclude_none=True)
 def edit(request: EditRequest) -> Pieces:
     try:
         return edit_pieces(request.prompt, request.pieces)

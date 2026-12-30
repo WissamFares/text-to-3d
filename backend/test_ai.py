@@ -266,3 +266,42 @@ def test_edit_uses_the_same_error_messages(gemini):
 def test_edit_checks_what_the_page_sends(gemini, prompt, pieces):
     assert edit(prompt, pieces).status_code == 422
     assert gemini.requests == []
+
+
+LID = {**BOX, "name": "lid", "position": [0, 1.1, 0], "attached_to": "test box"}
+
+
+@pytest.mark.parametrize(
+    "answer, expected",
+    [
+        ({}, "test box"),  # the AI forgot the field, so we put it back
+        ({"attached_to": None}, None),  # the AI detached it
+        ({"attached_to": "pole"}, "pole"),  # the AI attached it to something else
+        ({"attached_to": 5}, None),  # nonsense is ignored
+    ],
+)
+def test_edit_keeps_links(gemini, answer, expected):
+    lid = {key: value for key, value in LID.items() if key != "attached_to"}
+    gemini.answers = [json.dumps([BOX, {**lid, **answer}])]
+    response = edit("make the lid red", [BOX, LID])
+    assert response.status_code == 200
+    assert response.json()[1].get("attached_to") == expected
+    assert len(gemini.requests) == 1  # no retry
+    assert '"attached_to": "test box"' in gemini.requests[0]["input"]
+
+
+def test_edit_keeps_the_link_of_a_piece_that_becomes_a_rod(gemini):
+    rod = {"name": "lid", "shape": "rod", "start": [0, 1, 0], "end": [0, 2, 0],
+           "radius": 0.1, "color": "#ff0000"}
+    gemini.answers = [json.dumps([BOX, rod])]
+    assert edit("make the lid a pole", [BOX, LID]).json()[1]["attached_to"] == "test box"
+
+
+def test_bad_links_do_not_waste_a_request(gemini):
+    gemini.answers = [json.dumps([
+        {**BOX, "name": "a", "attached_to": "b"},
+        {**BOX, "name": "b", "attached_to": "a"},
+        {**BOX, "name": "c", "attached_to": "missing"},
+    ])]
+    assert generate().status_code == 200
+    assert len(gemini.requests) == 1

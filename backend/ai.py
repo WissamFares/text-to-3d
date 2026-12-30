@@ -32,7 +32,8 @@ EXAMPLE = [
     {"name": "pole", "shape": "cylinder", "size": [0.05, 2],
      "position": [0, 1, 0], "rotation": [0, 0, 0], "color": "#888888"},
     {"name": "sign", "shape": "box", "size": [0.8, 0.4, 0.05],
-     "position": [0, 2.2, 0], "rotation": [0, 0, 0], "color": "#cc0000"},
+     "position": [0, 2.2, 0], "rotation": [0, 0, 0], "color": "#cc0000",
+     "attached_to": "pole"},
 ]
 
 # Two rods that share the elbow, so there is no gap.
@@ -40,7 +41,8 @@ ARM_EXAMPLE = [
     {"name": "upper arm", "shape": "rod", "start": [0, 1.4, 0.4],
      "end": [0, 1.5, 0.8], "radius": 0.08, "color": "#888888"},
     {"name": "forearm", "shape": "rod", "start": [0, 1.5, 0.8],
-     "end": [0, 2, 0.9], "radius": 0.08, "color": "#888888"},
+     "end": [0, 2, 0.9], "radius": 0.08, "color": "#888888",
+     "attached_to": "upper arm"},
 ]
 
 # The two roof sides meet at the top. The gable is a turned box, half hidden in
@@ -49,11 +51,14 @@ ROOF_EXAMPLE = [
     {"name": "walls", "shape": "box", "size": [4, 2.5, 3],
      "position": [0, 1.25, 0], "rotation": [0, 0, 0], "color": "#eeddbb"},
     {"name": "gable", "shape": "box", "size": [3.98, 2.12, 2.12],
-     "position": [0, 2.5, 0], "rotation": [45, 0, 0], "color": "#eeddbb"},
+     "position": [0, 2.5, 0], "rotation": [45, 0, 0], "color": "#eeddbb",
+     "attached_to": "walls"},
     {"name": "roof front", "shape": "box", "size": [4.4, 0.2, 2.75],
-     "position": [0, 3.2, 0.9], "rotation": [45, 0, 0], "color": "#aa2222"},
+     "position": [0, 3.2, 0.9], "rotation": [45, 0, 0], "color": "#aa2222",
+     "attached_to": "walls"},
     {"name": "roof back", "shape": "box", "size": [4.4, 0.2, 2.75],
-     "position": [0, 3.2, -0.9], "rotation": [-45, 0, 0], "color": "#aa2222"},
+     "position": [0, 3.2, -0.9], "rotation": [-45, 0, 0], "color": "#aa2222",
+     "attached_to": "walls"},
 ]
 
 INSTRUCTIONS = f"""
@@ -61,6 +66,7 @@ You build blocky 3D models from boxes, cylinders and rods.
 The user describes something. Answer with a JSON list of pieces that looks like it.
 A box or cylinder has these fields: name, shape, size, position, rotation, color.
 A rod has these fields: name, shape, start, end, radius, color.
+Every piece can also have the field attached_to.
 
 Space:
 - 1 unit = 1 meter. y is up. The ground is y = 0, and nothing goes below it.
@@ -77,6 +83,14 @@ Shapes:
 - "rod": a round bar from the point "start" [x, y, z] to the point "end" [x, y, z].
   Use it for arms, legs, tails, branches and poles, and for every tilted cylinder.
   It needs no size, position or rotation.
+
+Attached pieces:
+- "attached_to" is the name of the piece that this piece sits on. When the user
+  resizes or deletes that piece, the attached pieces follow.
+- Examples: a hubcap is attached to its wheel, a window to the cabin, an eye to
+  the head, a hand to the arm, and the head, arms and wheels to the body.
+- Every piece needs its own name, like "wheel front left" and "wheel front right".
+- The main piece, like the body, has no attached_to. Never make a circle.
 
 Tilted boxes:
 - First choose the two end points. The center is halfway between them, and the
@@ -122,7 +136,8 @@ Rules for this change:
 - Answer with the full list: every piece of the model, not only the changed ones.
 - Change only what was asked.
 - Copy every other piece exactly as it is: same name, shape, size, position,
-  rotation and color. Keep the same order, and put new pieces at the end.
+  rotation, color and attached_to. Keep the same order, and put new pieces at
+  the end.
 - If you move or resize a piece, also move the pieces attached to it.
 - New pieces can be boxes, cylinders or rods.
 """
@@ -231,7 +246,19 @@ def generate_pieces(prompt: str):
     return ask_for_pieces(prompt)
 
 
+def keep_links(old_pieces, new_pieces):
+    """If the AI forgot to copy attached_to, take it from the old piece."""
+    old_links = {piece.name: piece.attached_to for piece in old_pieces}
+    for piece in new_pieces:
+        # Only if the AI didn't write the field. null means: not attached any more.
+        if "attached_to" not in piece.model_fields_set:
+            piece.attached_to = old_links.get(piece.name)
+    return new_pieces
+
+
 def edit_pieces(prompt: str, pieces):
     """Change the current model the way the user asks."""
-    current = json.dumps([piece.model_dump() for piece in pieces])
-    return ask_for_pieces(EDIT_REQUEST.format(current=current, prompt=prompt))
+    # exclude_none leaves out the attached_to of pieces that don't have one.
+    current = json.dumps([piece.model_dump(exclude_none=True) for piece in pieces])
+    new_pieces = ask_for_pieces(EDIT_REQUEST.format(current=current, prompt=prompt))
+    return keep_links(pieces, new_pieces)

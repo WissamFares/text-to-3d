@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { findFamily } from './attached'
 import Building from './Building'
 import DeletedPanel from './DeletedPanel'
 import { Icon, Logo } from './Icons'
 import ModelViewer from './ModelViewer'
 import PiecePanel from './PiecePanel'
+import { resizePiece } from './resize'
 import Sidebar from './Sidebar'
 import { MAX_PIECES } from './types'
 import type { Piece } from './types'
@@ -14,7 +16,7 @@ const MAX_UNDO = 20
 // One saved version of the model, to go back to with Undo.
 type Version = {
   pieces: Piece[]
-  deleted: Piece[]
+  deleted: Piece[][]
   modelNumber: number
 }
 
@@ -40,13 +42,16 @@ async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]
 
 export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
-  const [deleted, setDeleted] = useState<Piece[]>([]) // removed with the Delete button
+  // Removed with the Delete button. Every item is a group: the piece you deleted
+  // is first, and then the pieces that were attached to it.
+  const [deleted, setDeleted] = useState<Piece[][]>([])
   const [modelNumber, setModelNumber] = useState(0) // goes up for every new model
   const [selected, setSelected] = useState<number | null>(null) // place in the list
   const [history, setHistory] = useState<Version[]>([]) // the newest is last
-  // Should the next edit in the panel be a new undo step? While you type a
-  // number or drag in the color picker it is false, so it all counts as one.
-  const newStepRef = useRef(true)
+  // What you are editing in the panel, for example "3 size 0": the first size
+  // number of piece 3. While it stays the same, all changes are one undo step,
+  // like typing 1.25 or dragging in the color picker. null = start a new step.
+  const editingRef = useRef<string | null>(null)
   const [error, setError] = useState('')
   const [prompt, setPrompt] = useState('') // text for a new model
   const [change, setChange] = useState('') // text for a change
@@ -66,6 +71,7 @@ export default function App() {
   function saveVersion() {
     if (!pieces) return
     setHistory([...history, { pieces, deleted, modelNumber }].slice(-MAX_UNDO))
+    editingRef.current = null
   }
 
   function handleUndo() {
@@ -77,7 +83,7 @@ export default function App() {
     setModelNumber(last.modelNumber)
     setSelected(null)
     setError('')
-    newStepRef.current = true
+    editingRef.current = null
   }
 
   // Sends a request to the AI and shows the model it returns.
@@ -106,27 +112,48 @@ export default function App() {
     setRunning(null)
   }
 
-  // Puts a changed piece in the place of the selected one.
-  function changePiece(newPiece: Piece) {
-    if (newStepRef.current) saveVersion()
-    newStepRef.current = false
-    setPieces(pieces!.map((piece, index) => (index === selected ? newPiece : piece)))
+  // The selected piece and everything attached to it, as places in the list.
+  const family = pieces && selected !== null ? findFamily(pieces, selected) : []
+
+  // Shows the pieces after an edit in the panel, and saves an undo step if needed.
+  function showEdit(newPieces: Piece[], editing: string) {
+    if (editingRef.current !== editing) saveVersion()
+    editingRef.current = editing
+    setPieces(newPieces)
+  }
+
+  function changeColor(color: string) {
+    const newPieces = pieces!.map((piece, index) =>
+      index === selected ? { ...piece, color } : piece,
+    )
+    showEdit(newPieces, `${selected} color`)
+  }
+
+  // Returns false if the new size is refused.
+  function changeSize(sizeIndex: number, value: number) {
+    // To type 12 you first type 1. So we don't start from the model on the screen,
+    // but from the model as it was before you started typing.
+    const editing = `${selected} size ${sizeIndex}`
+    const isSameEdit = editingRef.current === editing
+    const before = isSameEdit ? history[history.length - 1].pieces : pieces!
+    const newPieces = resizePiece(before, selected!, sizeIndex, value)
+    if (newPieces) showEdit(newPieces, editing)
+    return newPieces !== null
   }
 
   function deletePiece() {
     saveVersion()
-    setPieces(pieces!.filter((_, index) => index !== selected))
-    setDeleted([...deleted, pieces![selected!]])
+    setPieces(pieces!.filter((_, index) => !family.includes(index)))
+    setDeleted([...deleted, family.map((index) => pieces![index])])
     setSelected(null)
   }
 
-  // Moves a piece from the deleted list back to the model. It goes at the end,
+  // Moves a group from the deleted list back to the model. It goes at the end,
   // so the selected piece keeps its place in the list.
-  function restorePiece(place: number) {
+  function restoreGroup(place: number) {
     saveVersion()
-    setPieces([...pieces!, deleted[place]])
+    setPieces([...pieces!, ...deleted[place]])
     setDeleted(deleted.filter((_, index) => index !== place))
-    newStepRef.current = true // the next edit in the panel is a new undo step
   }
 
   return (
@@ -166,8 +193,9 @@ export default function App() {
               {deleted.length > 0 && (
                 <DeletedPanel
                   deleted={deleted}
-                  disabled={running !== null || pieces.length >= MAX_PIECES}
-                  onRestore={restorePiece}
+                  disabled={running !== null}
+                  room={MAX_PIECES - pieces.length}
+                  onRestore={restoreGroup}
                 />
               )}
               {selected !== null && (
@@ -176,11 +204,13 @@ export default function App() {
                   key={selected}
                   piece={pieces[selected]}
                   disabled={running !== null}
-                  canDelete={pieces.length > 1}
+                  attached={family.length - 1}
+                  canDelete={pieces.length > family.length}
                   onEditStart={() => {
-                    newStepRef.current = true
+                    editingRef.current = null
                   }}
-                  onChange={changePiece}
+                  onColor={changeColor}
+                  onSize={changeSize}
                   onDelete={deletePiece}
                   onClose={() => setSelected(null)}
                 />

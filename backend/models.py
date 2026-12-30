@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     TypeAdapter,
@@ -21,6 +22,13 @@ MAX_PIECES = 200
 Size = Annotated[float, Field(gt=0, le=MAX_SIZE)]  # gt = greater than, le = less or equal
 Coordinate = Annotated[float, Field(ge=-MAX_POSITION, le=MAX_POSITION)]
 
+# The name of the piece it sits on, for example a hubcap on its wheel. A wrong
+# value becomes None instead of an error, so it never wastes a Gemini request.
+# The page ignores names that don't exist, see frontend/src/attached.ts.
+AttachedTo = Annotated[
+    str | None, BeforeValidator(lambda value: value if isinstance(value, str) else None)
+]
+
 
 class PieceBase(BaseModel):
     """The parts that every piece has, whatever its shape."""
@@ -32,6 +40,7 @@ class PieceBase(BaseModel):
     position: list[Coordinate] = Field(min_length=3, max_length=3)  # [x, y, z]
     rotation: list[float] = Field(min_length=3, max_length=3)  # degrees
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")  # for example "#ff0000"
+    attached_to: AttachedTo = None
 
 
 class Box(PieceBase):
@@ -56,6 +65,7 @@ class Rod(BaseModel):
     end: list[Coordinate] = Field(min_length=3, max_length=3)  # [x, y, z]
     radius: Size
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    attached_to: AttachedTo = None
 
     @field_validator("end")
     @classmethod
@@ -81,7 +91,7 @@ def rod_to_cylinder(rod: Rod) -> Cylinder:
     turn_z = math.degrees(math.atan2(-dx, math.hypot(dy, dz)))
     turn_x = math.degrees(math.atan2(dz, dy))
 
-    return Cylinder(
+    cylinder = Cylinder(
         name=rod.name,
         shape="cylinder",
         size=[rod.radius, math.dist(rod.start, rod.end)],
@@ -89,6 +99,11 @@ def rod_to_cylinder(rod: Rod) -> Cylinder:
         rotation=[turn_x, 0, turn_z],
         color=rod.color,
     )
+    # Pydantic remembers which fields the AI wrote, and keep_links in ai.py needs
+    # that. So only copy the link if the AI wrote it.
+    if "attached_to" in rod.model_fields_set:
+        cylinder.attached_to = rod.attached_to
+    return cylinder
 
 
 # A piece is a box or a cylinder. Pydantic looks at "shape" to know which one.

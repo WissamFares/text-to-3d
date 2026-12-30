@@ -158,3 +158,26 @@ def test_bad_rod_is_rejected(changes):
 def test_suv_file_may_not_use_rods():
     with pytest.raises(ValidationError):
         pieces_checker.validate_python([make_rod().model_dump()])
+
+
+@pytest.mark.parametrize("wrong", [5, None, ["body"], {"name": "body"}, True])
+def test_wrong_link_is_ignored(wrong):
+    assert pieces_checker.validate_python([make_box(attached_to=wrong)])[0].attached_to is None
+    assert make_rod(attached_to=wrong).attached_to is None
+
+
+def test_link_is_optional_and_kept():
+    without, with_link = pieces_checker.validate_python(
+        [make_box(), make_box(name="window", attached_to="test box")]
+    )
+    assert without.attached_to is None
+    assert with_link.attached_to == "test box"
+    assert rod_to_cylinder(make_rod(attached_to="test box")).attached_to == "test box"
+
+
+def test_every_suv_link_names_one_piece():
+    pieces = client.get("/model").json()
+    names = [piece["name"] for piece in pieces]
+    links = [piece["attached_to"] for piece in pieces if "attached_to" in piece]
+    assert len(links) == 21  # everything except the body
+    assert all(names.count(link) == 1 for link in links)

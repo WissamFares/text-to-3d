@@ -17,27 +17,33 @@ function isGoodSize(text: string) {
 type Props = {
   piece: Piece
   disabled: boolean // true while the AI is working
-  canDelete: boolean
+  attached: number // how many pieces are attached to it
+  canDelete: boolean // false if no piece would be left
   onEditStart: () => void // the user opens the color picker or enters a field
-  onChange: (piece: Piece) => void
+  onColor: (color: string) => void
+  onSize: (index: number, size: number) => boolean // false if it is refused
   onDelete: () => void
   onClose: () => void
 }
 
 export default function PiecePanel(props: Props) {
-  const { piece, disabled, canDelete, onEditStart, onChange, onDelete, onClose } = props
+  const { piece, disabled, attached, canDelete } = props
+  const { onEditStart, onColor, onSize, onDelete, onClose } = props
   // What is typed in the size fields. We keep it as text, because while you type
   // it may not be a good number yet, for example "" or "0.".
   const [texts, setTexts] = useState(
     piece.size.map((size) => String(Number(size.toPrecision(4)))),
   )
 
+  // True if the last size would push an attached piece over the limits.
+  const [refused, setRefused] = useState(false)
+
   function handleSize(index: number, text: string) {
     setTexts(texts.map((old, i) => (i === index ? text : old)))
+    setRefused(false)
     if (!isGoodSize(text)) return // the message below tells what is wrong
     if (Number(text) === piece.size[index]) return // nothing changed, like 0.5 and 0.50
-    const size = piece.size.map((old, i) => (i === index ? Number(text) : old))
-    onChange({ ...piece, size } as Piece)
+    setRefused(!onSize(index, Number(text)))
   }
 
   return (
@@ -56,7 +62,7 @@ export default function PiecePanel(props: Props) {
           aria-label="Color"
           value={piece.color}
           onClick={onEditStart}
-          onChange={(event) => onChange({ ...piece, color: event.target.value })}
+          onChange={(event) => onColor(event.target.value)}
         />
       </div>
       <div className="sizes">
@@ -74,10 +80,12 @@ export default function PiecePanel(props: Props) {
         ))}
       </div>
       {!texts.every(isGoodSize) && <p>A size must be above 0 and at most {MAX_SIZE}.</p>}
+      {refused && <p>Too big: a piece would go over the {MAX_SIZE} meter limit.</p>}
       <button className="danger" onClick={onDelete} disabled={!canDelete}>
         <Icon name="trash" />
-        Delete
+        Delete{attached > 0 && ` with ${attached} attached`}
       </button>
+      {attached > 0 && !canDelete && <p>Every piece is attached to this one, so it can't be deleted.</p>}
     </fieldset>
   )
 }
