@@ -1,13 +1,15 @@
-"""The backend: it reads suv.json, checks it and sends it to the page."""
+"""The backend: it sends 3D models to the page."""
 
 import json
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import ValidationError
+from pydantic import BaseModel, StringConstraints, ValidationError
 
-from models import Pieces, pieces_checker
+from ai import AIError, generate_pieces
+from models import Pieces, explain_error, pieces_checker
 
 MODEL_FILE = Path(__file__).parent / "suv.json"
 
@@ -15,23 +17,20 @@ app = FastAPI()
 
 # Browsers block a page from reading another address unless that address
 # allows it. We allow only our own frontend.
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
-def explain_error(error: ValidationError, data) -> str:
-    """Turn Pydantic's first error into one readable sentence."""
-    first = error.errors()[0]
-    location = first["loc"]  # for example (2, "box", "size", 0)
+class GenerateRequest(BaseModel):
+    """What the page sends: {"prompt": "a red house"}."""
 
-    if not location:  # the problem is the list itself, not one piece
-        return f"The list of pieces is wrong: {first['msg']}"
-
-    index = location[0]
-    piece = data[index]
-    name = piece.get("name", "no name") if isinstance(piece, dict) else "no name"
-    # Skip the index and the shape, and keep the field, for example "size".
-    field = location[2] if len(location) > 2 else "shape"
-    return f"Piece {index + 1} ({name}): {field} is wrong. {first['msg']}"
+    prompt: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
 
 
 @app.get("/model")
@@ -47,3 +46,11 @@ def get_model() -> Pieces:
         message = explain_error(error, data)
 
     raise HTTPException(status_code=500, detail=message)
+
+
+@app.post("/generate")
+def generate(request: GenerateRequest) -> Pieces:
+    try:
+        return generate_pieces(request.prompt)
+    except AIError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)

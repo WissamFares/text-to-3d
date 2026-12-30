@@ -3,7 +3,7 @@ body {
   font-family: sans-serif;
 }
 
-/* Title on top, the 3D view fills the rest of the window. */
+/* Title and form on top, the 3D view fills the rest of the window. */
 #root {
   height: 100vh;
   display: flex;
@@ -11,8 +11,23 @@ body {
 }
 
 h1,
+form,
 p {
-  margin: 16px;
+  margin: 8px 16px;
+}
+
+form {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+}
+
+/* Keep this line's space even when it is empty, so the 3D view does not jump. */
+p {
+  min-height: 1.2em;
 }
 
 .viewer {

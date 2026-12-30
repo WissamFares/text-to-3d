@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 MAX_SIZE = 20  # meters
 MAX_POSITION = 20  # meters from the center, in every direction
@@ -43,3 +43,19 @@ Pieces = Annotated[list[Piece], Field(min_length=1, max_length=MAX_PIECES)]
 
 # Checks a plain Python list against the rules above.
 pieces_checker = TypeAdapter(Pieces)
+
+
+def explain_error(error: ValidationError, data) -> str:
+    """Turn Pydantic's first error into one readable sentence."""
+    first = error.errors()[0]
+    location = first["loc"]  # for example (2, "box", "size", 0)
+
+    if not location:  # the problem is the list itself, not one piece
+        return f"The list of pieces is wrong: {first['msg']}"
+
+    index = location[0]
+    piece = data[index]
+    name = piece.get("name", "no name") if isinstance(piece, dict) else "no name"
+    # Skip the index and the shape, and keep the field, for example "size".
+    field = location[2] if len(location) > 2 else "shape"
+    return f"Piece {index + 1} ({name}): {field} is wrong. {first['msg']}"
