@@ -30,10 +30,39 @@ p {
   min-height: 1.2em;
 }
 
-.viewer {
+/* The 3D view, with the panel on top of it. The panel takes no space from the
+   view, so opening it does not move the model. */
+.stage {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+.viewer {
+  height: 100%;
   overflow: hidden;
+}
+
+.panel {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: white;
+  border: 1px solid gray;
+}
+
+.panel label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.panel input {
+  flex: none;
+  width: 80px;
 }
 
 .viewer canvas {

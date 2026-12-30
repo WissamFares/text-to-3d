@@ -1,3 +1,6 @@
+// The largest size of a piece, in meters. The same limit is in backend/models.py.
+export const MAX_SIZE = 20
+
 // Three numbers in a row, for example [x, y, z].
 export type Vec3 = [number, number, number]
 

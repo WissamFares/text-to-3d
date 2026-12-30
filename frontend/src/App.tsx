@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import ModelViewer from './ModelViewer'
+import PiecePanel from './PiecePanel'
 import type { Piece } from './types'
 
 const BACKEND_URL = 'http://localhost:8000'
@@ -27,6 +28,8 @@ async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]
 
 export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
+  const [modelNumber, setModelNumber] = useState(0) // goes up for every new model
+  const [selected, setSelected] = useState<number | null>(null) // place in the list
   const [error, setError] = useState('')
   const [prompt, setPrompt] = useState('') // text for a new model
   const [change, setChange] = useState('') // text for a change
@@ -54,6 +57,8 @@ export default function App() {
         body: JSON.stringify(body),
       })
       setPieces(newPieces)
+      setSelected(null) // the list is new, so the old place may be wrong
+      if (kind === 'generate') setModelNumber((number) => number + 1)
       if (kind === 'edit') setChange('') // done, so empty the box
     } catch (problem) {
       // We don't touch "pieces" here, so the current model stays on screen.
@@ -70,6 +75,16 @@ export default function App() {
   function handleApply(event: FormEvent) {
     event.preventDefault()
     askAI('edit', { prompt: change, pieces })
+  }
+
+  // Puts a changed piece in the place of the selected one.
+  function changePiece(newPiece: Piece) {
+    setPieces(pieces!.map((piece, index) => (index === selected ? newPiece : piece)))
+  }
+
+  function deletePiece() {
+    setPieces(pieces!.filter((_, index) => index !== selected))
+    setSelected(null)
   }
 
   return (
@@ -100,7 +115,27 @@ export default function App() {
         </button>
       </form>
       <p>{loading ? 'Loading...' : error}</p>
-      {pieces && <ModelViewer pieces={pieces} />}
+      {pieces && (
+        <div className="stage">
+          <ModelViewer
+            pieces={pieces}
+            modelNumber={modelNumber}
+            selected={selected}
+            onSelect={setSelected}
+          />
+          {selected !== null && (
+            // "key" gives every selected piece a fresh panel with its own numbers.
+            <PiecePanel
+              key={selected}
+              piece={pieces[selected]}
+              disabled={running !== null}
+              canDelete={pieces.length > 1}
+              onChange={changePiece}
+              onDelete={deletePiece}
+            />
+          )}
+        </div>
+      )}
     </>
   )
 }
