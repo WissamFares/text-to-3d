@@ -68,3 +68,42 @@ p {
 .viewer canvas {
   display: block;
 }
+
+/* The deleted pieces, at the top left of the 3D view. */
+.deleted {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.deleted ul {
+  width: 220px;
+  max-height: 240px;
+  overflow-y: auto; /* a long list scrolls */
+  margin: 4px 0 0;
+  padding: 8px;
+  list-style: none;
+  background: white;
+  border: 1px solid gray;
+}
+
+.deleted li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid gray;
+  border-radius: 50%;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere; /* break a very long name */
+}

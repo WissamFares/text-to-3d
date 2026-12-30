@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import DeletedPanel from './DeletedPanel'
 import ModelViewer from './ModelViewer'
 import PiecePanel from './PiecePanel'
+import { MAX_PIECES } from './types'
 import type { Piece } from './types'
 
 const BACKEND_URL = 'http://localhost:8000'
@@ -10,6 +12,7 @@ const MAX_UNDO = 20
 // One saved version of the model, to go back to with Undo.
 type Version = {
   pieces: Piece[]
+  deleted: Piece[]
   modelNumber: number
 }
 
@@ -35,6 +38,7 @@ async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]
 
 export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
+  const [deleted, setDeleted] = useState<Piece[]>([]) // removed with the Delete button
   const [modelNumber, setModelNumber] = useState(0) // goes up for every new model
   const [selected, setSelected] = useState<number | null>(null) // place in the list
   const [history, setHistory] = useState<Version[]>([]) // the newest is last
@@ -59,13 +63,14 @@ export default function App() {
   // Saves the current model, so that Undo can bring it back. Call it before a change.
   function saveVersion() {
     if (!pieces) return
-    setHistory([...history, { pieces, modelNumber }].slice(-MAX_UNDO))
+    setHistory([...history, { pieces, deleted, modelNumber }].slice(-MAX_UNDO))
   }
 
   function handleUndo() {
     const last = history[history.length - 1]
     setHistory(history.slice(0, -1))
     setPieces(last.pieces)
+    setDeleted(last.deleted)
     // The number is only different if we undo Generate. Then the camera moves.
     setModelNumber(last.modelNumber)
     setSelected(null)
@@ -87,7 +92,10 @@ export default function App() {
       saveVersion()
       setPieces(newPieces)
       setSelected(null) // the list is new, so the old place may be wrong
-      if (kind === 'generate') setModelNumber((number) => number + 1)
+      if (kind === 'generate') {
+        setModelNumber((number) => number + 1)
+        setDeleted([]) // those pieces belong to the old model
+      }
       if (kind === 'edit') setChange('') // done, so empty the box
     } catch (problem) {
       // We don't touch "pieces" here, so the current model stays on screen.
@@ -116,7 +124,17 @@ export default function App() {
   function deletePiece() {
     saveVersion()
     setPieces(pieces!.filter((_, index) => index !== selected))
+    setDeleted([...deleted, pieces![selected!]])
     setSelected(null)
+  }
+
+  // Moves a piece from the deleted list back to the model. It goes at the end,
+  // so the selected piece keeps its place in the list.
+  function restorePiece(place: number) {
+    saveVersion()
+    setPieces([...pieces!, deleted[place]])
+    setDeleted(deleted.filter((_, index) => index !== place))
+    newStepRef.current = true // the next edit in the panel is a new undo step
   }
 
   return (
@@ -162,6 +180,13 @@ export default function App() {
             selected={selected}
             onSelect={setSelected}
           />
+          {deleted.length > 0 && (
+            <DeletedPanel
+              deleted={deleted}
+              disabled={running !== null || pieces.length >= MAX_PIECES}
+              onRestore={restorePiece}
+            />
+          )}
           {selected !== null && (
             // "key" gives every selected piece a fresh panel with its own numbers.
             <PiecePanel
