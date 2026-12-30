@@ -17,11 +17,13 @@ type Props = {
   piece: Piece
   disabled: boolean // true while the AI is working
   canDelete: boolean
+  onEditStart: () => void // the user opens the color picker or enters a field
   onChange: (piece: Piece) => void
   onDelete: () => void
 }
 
-export default function PiecePanel({ piece, disabled, canDelete, onChange, onDelete }: Props) {
+export default function PiecePanel(props: Props) {
+  const { piece, disabled, canDelete, onEditStart, onChange, onDelete } = props
   // What is typed in the size fields. We keep it as text, because while you type
   // it may not be a good number yet, for example "" or "0.".
   const [texts, setTexts] = useState(
@@ -31,6 +33,7 @@ export default function PiecePanel({ piece, disabled, canDelete, onChange, onDel
   function handleSize(index: number, text: string) {
     setTexts(texts.map((old, i) => (i === index ? text : old)))
     if (!isGoodSize(text)) return // the message below tells what is wrong
+    if (Number(text) === piece.size[index]) return // nothing changed, like 0.5 and 0.50
     const size = piece.size.map((old, i) => (i === index ? Number(text) : old))
     onChange({ ...piece, size } as Piece)
   }
@@ -43,6 +46,7 @@ export default function PiecePanel({ piece, disabled, canDelete, onChange, onDel
         <input
           type="color"
           value={piece.color}
+          onClick={onEditStart}
           onChange={(event) => onChange({ ...piece, color: event.target.value })}
         />
       </label>
@@ -53,6 +57,7 @@ export default function PiecePanel({ piece, disabled, canDelete, onChange, onDel
             type="number"
             step="0.1"
             value={texts[index]}
+            onFocus={onEditStart}
             onChange={(event) => handleSize(index, event.target.value)}
           />
         </label>

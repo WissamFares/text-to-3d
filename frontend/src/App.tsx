@@ -1,10 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ModelViewer from './ModelViewer'
 import PiecePanel from './PiecePanel'
 import type { Piece } from './types'
 
 const BACKEND_URL = 'http://localhost:8000'
+const MAX_UNDO = 20
+
+// One saved version of the model, to go back to with Undo.
+type Version = {
+  pieces: Piece[]
+  modelNumber: number
+}
 
 // Asks the backend for a list of pieces. "options" is only needed for POST.
 async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]> {
@@ -30,6 +37,10 @@ export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
   const [modelNumber, setModelNumber] = useState(0) // goes up for every new model
   const [selected, setSelected] = useState<number | null>(null) // place in the list
+  const [history, setHistory] = useState<Version[]>([]) // the newest is last
+  // Should the next edit in the panel be a new undo step? While you type a
+  // number or drag in the color picker it is false, so it all counts as one.
+  const newStepRef = useRef(true)
   const [error, setError] = useState('')
   const [prompt, setPrompt] = useState('') // text for a new model
   const [change, setChange] = useState('') // text for a change
@@ -45,6 +56,23 @@ export default function App() {
       .catch((problem: Error) => setError(problem.message))
   }, [])
 
+  // Saves the current model, so that Undo can bring it back. Call it before a change.
+  function saveVersion() {
+    if (!pieces) return
+    setHistory([...history, { pieces, modelNumber }].slice(-MAX_UNDO))
+  }
+
+  function handleUndo() {
+    const last = history[history.length - 1]
+    setHistory(history.slice(0, -1))
+    setPieces(last.pieces)
+    // The number is only different if we undo Generate. Then the camera moves.
+    setModelNumber(last.modelNumber)
+    setSelected(null)
+    setError('')
+    newStepRef.current = true
+  }
+
   // Sends a request to the AI and shows the model it returns.
   // "body" is what we send: the text, and for a change also the pieces.
   async function askAI(kind: 'generate' | 'edit', body: object) {
@@ -56,6 +84,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
+      saveVersion()
       setPieces(newPieces)
       setSelected(null) // the list is new, so the old place may be wrong
       if (kind === 'generate') setModelNumber((number) => number + 1)
@@ -79,10 +108,13 @@ export default function App() {
 
   // Puts a changed piece in the place of the selected one.
   function changePiece(newPiece: Piece) {
+    if (newStepRef.current) saveVersion()
+    newStepRef.current = false
     setPieces(pieces!.map((piece, index) => (index === selected ? newPiece : piece)))
   }
 
   function deletePiece() {
+    saveVersion()
     setPieces(pieces!.filter((_, index) => index !== selected))
     setSelected(null)
   }
@@ -113,6 +145,13 @@ export default function App() {
         <button disabled={!pieces || running !== null || !change.trim()}>
           {running === 'edit' ? 'Applying...' : 'Apply'}
         </button>
+        <button
+          type="button" // without this, a button in a form sends the form
+          onClick={handleUndo}
+          disabled={history.length === 0 || running !== null}
+        >
+          Undo
+        </button>
       </form>
       <p>{loading ? 'Loading...' : error}</p>
       {pieces && (
@@ -130,6 +169,9 @@ export default function App() {
               piece={pieces[selected]}
               disabled={running !== null}
               canDelete={pieces.length > 1}
+              onEditStart={() => {
+                newStepRef.current = true
+              }}
               onChange={changePiece}
               onDelete={deletePiece}
             />
