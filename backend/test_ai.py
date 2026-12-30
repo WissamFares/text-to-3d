@@ -191,3 +191,78 @@ def test_browser_may_send_json_from_our_page():
         "Access-Control-Request-Headers": "content-type",
     }
     assert client.options("/generate", headers=headers).status_code == 200
+
+
+# --- Editing the current model ---
+
+RED_BOX = {**BOX, "name": "red box"}
+BLUE_BOX = {**RED_BOX, "color": "#0000ff"}
+
+
+def edit(prompt="make it blue", pieces=(RED_BOX,)):
+    return client.post("/edit", json={"prompt": prompt, "pieces": list(pieces)})
+
+
+def test_edit_sends_the_model_and_returns_the_new_one(gemini):
+    gemini.answers = [json.dumps([BLUE_BOX])]
+    response = edit()
+    assert response.status_code == 200
+    assert response.json() == [BLUE_BOX]
+
+    # The AI must see both the request and the current model.
+    text = gemini.requests[0]["input"]
+    assert "make it blue" in text
+    assert '"name": "red box"' in text
+
+
+def test_edit_works_with_braces_in_the_prompt(gemini):
+    gemini.answers = [GOOD]
+    assert edit(prompt="write {current} on it").status_code == 200
+    assert "write {current} on it" in gemini.requests[0]["input"]
+
+
+def test_edit_can_add_a_rod(gemini):
+    rod = {"name": "pole", "shape": "rod", "start": [0, 1, 0], "end": [0, 3, 0],
+           "radius": 0.1, "color": "#ffffff"}
+    gemini.answers = [json.dumps([RED_BOX, rod])]
+    old_box, pole = edit(prompt="add a pole").json()
+    assert old_box == RED_BOX
+    assert pole["shape"] == "cylinder"
+    assert pole["position"] == [0, 2, 0]
+
+
+def test_edit_retries_once_and_keeps_the_request(gemini):
+    gemini.answers = [BAD, json.dumps([BLUE_BOX])]
+    assert edit().json() == [BLUE_BOX]
+    second = gemini.requests[1]["input"]
+    assert "make it blue" in second
+    assert "size is wrong" in second
+
+
+def test_edit_fails_after_two_bad_answers(gemini):
+    gemini.answers = [BAD, BAD]
+    assert edit().status_code == 502
+    assert len(gemini.requests) == 2
+
+
+def test_edit_uses_the_same_error_messages(gemini):
+    gemini.answers = [gemini_error(429)]
+    response = edit()
+    assert response.status_code == 429
+    assert "free Gemini limit" in response.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "prompt, pieces",
+    [
+        ("", [RED_BOX]),
+        ("x" * 501, [RED_BOX]),
+        ("make it blue", []),
+        ("make it blue", [RED_BOX] * 201),
+        ("make it blue", [{**RED_BOX, "size": [1, -1, 1]}]),
+        ("make it blue", [{**RED_BOX, "shape": "bxo"}]),
+    ],
+)
+def test_edit_checks_what_the_page_sends(gemini, prompt, pieces):
+    assert edit(prompt, pieces).status_code == 422
+    assert gemini.requests == []

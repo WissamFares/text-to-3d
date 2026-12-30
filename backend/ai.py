@@ -111,6 +111,23 @@ Before you answer, check every piece: does it touch its neighbor, and can you se
 every small detail? Correct the numbers if not.
 """
 
+# What we send when the user wants to change the current model.
+EDIT_REQUEST = """
+Here is the current model:
+{current}
+
+Change it like this: {prompt}
+
+Rules for this change:
+- Answer with the full list: every piece of the model, not only the changed ones.
+- Change only what was asked.
+- Copy every other piece exactly as it is: same name, shape, size, position,
+  rotation and color. Keep the same order, and put new pieces at the end.
+- If you move or resize a piece, also move the pieces attached to it.
+- New pieces can be boxes, cylinders or rods.
+"""
+
+
 class AIError(Exception):
     """A problem we can explain to the user."""
 
@@ -191,15 +208,15 @@ def check_answer(answer: str):
     return [rod_to_cylinder(p) if isinstance(p, Rod) else p for p in pieces], ""
 
 
-def generate_pieces(prompt: str):
-    """Turn the user's sentence into a checked list of pieces."""
-    answer = ask_gemini(prompt)
+def ask_for_pieces(text: str):
+    """Send the text to the AI and return a checked list of pieces."""
+    answer = ask_gemini(text)
     pieces, problem = check_answer(answer)
 
     if problem:
         # Second and last try: show the AI its own answer and what is wrong.
         answer = ask_gemini(
-            f"{prompt}\n\nYour previous answer was:\n{answer}\n\n"
+            f"{text}\n\nYour previous answer was:\n{answer}\n\n"
             f"It has this problem: {problem}\nSend the full corrected list."
         )
         pieces, problem = check_answer(answer)
@@ -207,3 +224,14 @@ def generate_pieces(prompt: str):
     if problem:
         raise AIError(502, f"The AI gave an invalid model twice. {problem}")
     return pieces
+
+
+def generate_pieces(prompt: str):
+    """Make a new model from the user's sentence."""
+    return ask_for_pieces(prompt)
+
+
+def edit_pieces(prompt: str, pieces):
+    """Change the current model the way the user asks."""
+    current = json.dumps([piece.model_dump() for piece in pieces])
+    return ask_for_pieces(EDIT_REQUEST.format(current=current, prompt=prompt))

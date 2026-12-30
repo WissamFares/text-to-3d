@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, StringConstraints, ValidationError
 
-from ai import AIError, generate_pieces
+from ai import AIError, edit_pieces, generate_pieces
 from models import Pieces, explain_error, pieces_checker
 
 MODEL_FILE = Path(__file__).parent / "suv.json"
@@ -33,6 +33,12 @@ class GenerateRequest(BaseModel):
     ]
 
 
+class EditRequest(GenerateRequest):
+    """The same prompt, plus the model to change."""
+
+    pieces: Pieces
+
+
 @app.get("/model")
 def get_model() -> Pieces:
     try:
@@ -52,5 +58,13 @@ def get_model() -> Pieces:
 def generate(request: GenerateRequest) -> Pieces:
     try:
         return generate_pieces(request.prompt)
+    except AIError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message)
+
+
+@app.post("/edit")
+def edit(request: EditRequest) -> Pieces:
+    try:
+        return edit_pieces(request.prompt, request.pieces)
     except AIError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message)

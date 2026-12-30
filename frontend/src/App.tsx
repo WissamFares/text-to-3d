@@ -28,10 +28,12 @@ async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]
 export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
   const [error, setError] = useState('')
-  const [prompt, setPrompt] = useState('')
-  const [generating, setGenerating] = useState(false)
+  const [prompt, setPrompt] = useState('') // text for a new model
+  const [change, setChange] = useState('') // text for a change
+  // Which request is running now. There is only one, so they can't run together.
+  const [running, setRunning] = useState<'generate' | 'edit' | null>(null)
 
-  const loading = !pieces && !error && !generating
+  const loading = !pieces && !error && !running
 
   // The empty list [] means: do this once, when the page opens.
   useEffect(() => {
@@ -40,28 +42,40 @@ export default function App() {
       .catch((problem: Error) => setError(problem.message))
   }, [])
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault() // stop the browser from reloading the page
-    setGenerating(true)
+  // Sends a request to the AI and shows the model it returns.
+  // "body" is what we send: the text, and for a change also the pieces.
+  async function askAI(kind: 'generate' | 'edit', body: object) {
+    setRunning(kind)
     setError('')
     try {
-      const newPieces = await fetchPieces('/generate', {
+      const newPieces = await fetchPieces('/' + kind, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify(body),
       })
       setPieces(newPieces)
+      if (kind === 'edit') setChange('') // done, so empty the box
     } catch (problem) {
       // We don't touch "pieces" here, so the current model stays on screen.
       setError((problem as Error).message)
     }
-    setGenerating(false)
+    setRunning(null)
+  }
+
+  function handleGenerate(event: FormEvent) {
+    event.preventDefault() // stop the browser from reloading the page
+    askAI('generate', { prompt })
+  }
+
+  function handleApply(event: FormEvent) {
+    event.preventDefault()
+    askAI('edit', { prompt: change, pieces })
   }
 
   return (
     <>
       <h1>Text to 3D</h1>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleGenerate}>
         <input
           value={prompt}
           onChange={(event) => setPrompt(event.target.value)}
@@ -69,8 +83,20 @@ export default function App() {
           placeholder="Describe something, for example: a red tractor"
           aria-label="Describe a model"
         />
-        <button disabled={loading || generating || !prompt.trim()}>
-          {generating ? 'Generating...' : 'Generate'}
+        <button disabled={loading || running !== null || !prompt.trim()}>
+          {running === 'generate' ? 'Generating...' : 'Generate'}
+        </button>
+      </form>
+      <form onSubmit={handleApply}>
+        <input
+          value={change}
+          onChange={(event) => setChange(event.target.value)}
+          maxLength={500}
+          placeholder="Ask for a change, for example: make the roof blue"
+          aria-label="Ask for a change"
+        />
+        <button disabled={!pieces || running !== null || !change.trim()}>
+          {running === 'edit' ? 'Applying...' : 'Apply'}
         </button>
       </form>
       <p>{loading ? 'Loading...' : error}</p>
