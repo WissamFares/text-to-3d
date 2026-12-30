@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { findFamily } from './attached'
 import Building from './Building'
 import DeletedPanel from './DeletedPanel'
+import { downloadModel, getFileName } from './download'
+import type { FileKind } from './download'
+import DownloadMenu from './DownloadMenu'
 import { Icon, Logo } from './Icons'
 import ModelViewer from './ModelViewer'
 import PiecePanel from './PiecePanel'
@@ -19,6 +22,7 @@ type Version = {
   original: Piece[] | null
   deleted: Piece[][]
   modelNumber: number
+  fileName: string
 }
 
 // Asks the backend for a list of pieces. "options" is only needed for POST.
@@ -49,6 +53,7 @@ export default function App() {
   // is first, and then the pieces that were attached to it.
   const [deleted, setDeleted] = useState<Piece[][]>([])
   const [modelNumber, setModelNumber] = useState(0) // goes up for every new model
+  const [fileName, setFileName] = useState('black-suv') // for downloads
   const [selected, setSelected] = useState<number | null>(null) // place in the list
   const [history, setHistory] = useState<Version[]>([]) // the newest is last
   // What you are editing in the panel, for example "3 size 0": the first size
@@ -76,7 +81,7 @@ export default function App() {
   // Saves the current model, so that Undo can bring it back. Call it before a change.
   function saveVersion() {
     if (!pieces) return
-    setHistory([...history, { pieces, original, deleted, modelNumber }].slice(-MAX_UNDO))
+    setHistory([...history, { pieces, original, deleted, modelNumber, fileName }].slice(-MAX_UNDO))
     editingRef.current = null
   }
 
@@ -88,6 +93,7 @@ export default function App() {
     setDeleted(last.deleted)
     // The number is only different if we undo Generate. Then the camera moves.
     setModelNumber(last.modelNumber)
+    setFileName(last.fileName)
     setSelected(null)
     setError('')
     editingRef.current = null
@@ -102,6 +108,16 @@ export default function App() {
     setDeleted([])
     setSelected(null)
     setError('')
+  }
+
+  async function handleDownload(kind: FileKind) {
+    setError('')
+    try {
+      await downloadModel(pieces!, kind, fileName)
+    } catch (problem) {
+      console.error(problem) // the details, to help us find the cause
+      setError(`The ${kind.toUpperCase()} file could not be made. Please try again.`)
+    }
   }
 
   // Sends a request to the AI and shows the model it returns.
@@ -121,6 +137,7 @@ export default function App() {
       if (kind === 'generate') {
         setModelNumber((number) => number + 1)
         setOriginal(newPieces)
+        setFileName(getFileName(prompt))
         setDeleted([]) // those pieces belong to the old model
       }
       if (kind === 'edit') setChange('') // done, so empty the box
@@ -198,6 +215,7 @@ export default function App() {
           <Icon name="reset" />
           <span>Reset</span>
         </button>
+        <DownloadMenu disabled={!pieces || running !== null} onDownload={handleDownload} />
       </header>
       <div className="workspace">
         <Sidebar

@@ -454,6 +454,22 @@ input[type='color'] {
   }
 }
 
+/* ---- The menu under the Download button ---- */
+
+.download {
+  position: relative; /* so that the menu is placed under the button */
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3; /* above everything in the 3D view */
+  width: 200px;
+  padding: 8px;
+  gap: 8px;
+}
+
 /* On a phone, the buttons in the top bar only show their icon. */
 @media (max-width: 500px) {
   .topbar span {

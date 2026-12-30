@@ -6,50 +6,25 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { createMat } from './mat'
+import { createMesh } from './mesh'
 import type { Piece } from './types'
 
-// Turns one piece from the list into a Three.js object.
-function createMesh(piece: Piece) {
-  let geometry: THREE.BufferGeometry
+// A piece for the screen: the mesh, plus thin gray lines on its edges.
+function createMeshWithEdges(piece: Piece) {
+  const mesh = createMesh(piece)
+  // Push the sides back a tiny bit, so the edge lines don't flicker.
+  mesh.material.polygonOffset = true
+  mesh.material.polygonOffsetFactor = 1
+  mesh.material.polygonOffsetUnits = 1
 
-  if (piece.shape === 'box') {
-    const [length, height, width] = piece.size
-    geometry = new THREE.BoxGeometry(length, height, width)
-  } else {
-    const [radius, height] = piece.size
-    // Three.js asks for a top and a bottom radius. 48 sides look round.
-    geometry = new THREE.CylinderGeometry(radius, radius, height, 48)
-  }
-
-  const material = new THREE.MeshStandardMaterial({
-    color: piece.color,
-    // Push the sides back a tiny bit, so the edge lines don't flicker.
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
-
-  // Thin gray lines on the edges. Light alone can't separate the sides of a
-  // black piece, and half-transparent gray is visible on black and on white.
+  // Light alone can't separate the sides of a black piece, and half-transparent
+  // gray is visible on black and on white.
   mesh.add(
     new THREE.LineSegments(
-      new THREE.EdgesGeometry(geometry, 30),
+      new THREE.EdgesGeometry(mesh.geometry, 30),
       new THREE.LineBasicMaterial({ color: '#808080', transparent: true, opacity: 0.6 }),
     ),
   )
-
-  const [x, y, z] = piece.position
-  mesh.position.set(x, y, z)
-
-  // The JSON uses degrees, but Three.js uses radians.
-  const [rx, ry, rz] = piece.rotation
-  mesh.rotation.set(
-    THREE.MathUtils.degToRad(rx),
-    THREE.MathUtils.degToRad(ry),
-    THREE.MathUtils.degToRad(rz),
-  )
-
   return mesh
 }
 
@@ -218,7 +193,7 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
     const model = viewRef.current?.model
     if (!model) return
     for (const piece of pieces) {
-      model.add(createMesh(piece))
+      model.add(createMeshWithEdges(piece))
     }
     return () => {
       disposeAll(model)

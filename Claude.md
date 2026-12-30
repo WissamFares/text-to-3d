@@ -23,7 +23,7 @@ STEPS
 4. Follow-up edits ("make the wheels bigger") and click-to-edit
    pieces
 5. Stitch design, GLB and STL downloads, tests, README, demo video
-Current step: 5 (part 1, the Stitch design, attached pieces and the Reset button are done; part 2, GLB and STL downloads, is next)
+Current step: 5 (part 1, the Stitch design, attached pieces, the Reset button, and part 2, GLB and STL downloads, are done; the README and demo video are next)
 
 HOW TO WORK WITH ME
 - One step at a time; don't start the next until I say so
