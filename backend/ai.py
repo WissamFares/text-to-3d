@@ -27,6 +27,19 @@ EXAMPLE = [
      "position": [0, 2.2, 0], "rotation": [0, 0, 0], "color": "#cc0000"},
 ]
 
+# The two roof sides meet at the top. The gable is a turned box, half hidden in
+# the walls. It fills the triangle under the roof.
+ROOF_EXAMPLE = [
+    {"name": "walls", "shape": "box", "size": [4, 2.5, 3],
+     "position": [0, 1.25, 0], "rotation": [0, 0, 0], "color": "#eeddbb"},
+    {"name": "gable", "shape": "box", "size": [3.98, 2.12, 2.12],
+     "position": [0, 2.5, 0], "rotation": [45, 0, 0], "color": "#eeddbb"},
+    {"name": "roof front", "shape": "box", "size": [4.4, 0.2, 2.75],
+     "position": [0, 3.2, 0.9], "rotation": [45, 0, 0], "color": "#aa2222"},
+    {"name": "roof back", "shape": "box", "size": [4.4, 0.2, 2.75],
+     "position": [0, 3.2, -0.9], "rotation": [-45, 0, 0], "color": "#aa2222"},
+]
+
 INSTRUCTIONS = f"""
 You build blocky 3D models from boxes and cylinders.
 The user describes something. Answer with a JSON list of pieces that looks like it.
@@ -44,9 +57,23 @@ Shapes:
 - "cylinder": size is [radius, height]. It stands along y.
   For the wheel of a car that points toward +x, use rotation [90, 0, 0].
 
+Tilted pieces:
+- First choose the two end points. The center is halfway between them, and the
+  length is the distance between them. Then find the angle A with these rules.
+- Turn a piece around one axis only.
+- A cylinder turned A degrees around z points along (-sin A, cos A, 0).
+  Around x, it points along (0, cos A, sin A).
+- A box turned A degrees around z: its length points along (cos A, sin A, 0).
+  Around x: its width points along (0, -sin A, cos A).
+- Example: an arm from the shoulder (0, 1.4, 0.4) to the hand (0, 2, 1) is a
+  cylinder with center (0, 1.7, 0.7), height 0.85 and rotation [45, 0, 0].
+
 Rules:
 - Pieces must touch each other or the ground. Nothing floats, unless it should fly.
-- Small details, like windows, stick out about 0.02 so they are visible.
+- Connected parts, like arms, legs and tails, share end points: the next part
+  starts where the last one ends. Make them overlap by about 0.05.
+- Small details, like eyes, windows and lights: their outer face sticks out about
+  0.02 from the surface, and also from any other piece in front of it.
 - Keep the whole model within about 8 meters. Scale large things down to fit.
 - Every size is above 0 and at most {MAX_SIZE}.
   Every position number is between -{MAX_POSITION} and {MAX_POSITION}.
@@ -55,6 +82,12 @@ Rules:
 
 Example for "a red sign on a pole":
 {json.dumps(EXAMPLE)}
+
+Example of a house with a two-sided roof:
+{json.dumps(ROOF_EXAMPLE)}
+
+Before you answer, check every piece: does it touch its neighbor, and can you see
+every small detail? Correct the numbers if not.
 """
 
 class AIError(Exception):

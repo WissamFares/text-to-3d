@@ -1,6 +1,7 @@
 """These tests use a fake Gemini, so they never use the real key or the free limit."""
 
 import json
+from math import cos, radians, sin
 
 import httpx2
 import pytest
@@ -133,6 +134,31 @@ def test_longest_prompt_is_accepted(gemini):
 
 def test_example_follows_our_own_rules():
     ai.pieces_checker.validate_python(ai.EXAMPLE)
+    ai.pieces_checker.validate_python(ai.ROOF_EXAMPLE)
+
+
+def test_roof_example_meets_and_covers_the_walls():
+    walls, _, front, back = ai.ROOF_EXAMPLE
+    _, thickness, width = front["size"]
+    _, center_y, center_z = front["position"]
+    angle = radians(front["rotation"][0])
+
+    # The highest edge of the front side is in the middle of the house (z = 0).
+    # The back side is its mirror image, so the two sides meet there.
+    top_z = center_z + sin(angle) * thickness / 2 - cos(angle) * width / 2
+    assert top_z == pytest.approx(0, abs=0.01)
+    assert back["position"][2] == -center_z
+    assert back["rotation"][0] == -front["rotation"][0]
+
+    # The lowest edge is outside the wall, and the roof is longer than the wall.
+    bottom_z = center_z - sin(angle) * thickness / 2 + cos(angle) * width / 2
+    assert bottom_z > walls["size"][2] / 2
+    assert front["size"][0] > walls["size"][0]
+
+    # The top edge of the wall is below the upper face of the roof.
+    wall_y, wall_z = walls["size"][1], walls["size"][2] / 2
+    height = (wall_y - center_y) * cos(angle) + (wall_z - center_z) * sin(angle)
+    assert height < thickness / 2
 
 
 def test_browser_may_send_json_from_our_page():
