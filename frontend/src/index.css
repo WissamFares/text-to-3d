@@ -1,0 +1,25 @@
+body {
+  margin: 0;
+  font-family: sans-serif;
+}
+
+/* Title on top, the 3D view fills the rest of the window. */
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1 {
+  margin: 16px;
+}
+
+.viewer {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.viewer canvas {
+  display: block;
+}

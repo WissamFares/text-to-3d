@@ -1,0 +1,28 @@
+[
+  { "name": "body", "shape": "box", "size": [4.4, 0.8, 1.9], "position": [0, 0.95, 0], "rotation": [0, 0, 0], "color": "#111111" },
+  { "name": "cabin", "shape": "box", "size": [2.9, 0.75, 1.7], "position": [-0.5, 1.72, 0], "rotation": [0, 0, 0], "color": "#111111" },
+
+  { "name": "wheel front left", "shape": "cylinder", "size": [0.5, 0.35], "position": [1.35, 0.5, -0.95], "rotation": [90, 0, 0], "color": "#333333" },
+  { "name": "wheel front right", "shape": "cylinder", "size": [0.5, 0.35], "position": [1.35, 0.5, 0.95], "rotation": [90, 0, 0], "color": "#333333" },
+  { "name": "wheel rear left", "shape": "cylinder", "size": [0.5, 0.35], "position": [-1.35, 0.5, -0.95], "rotation": [90, 0, 0], "color": "#333333" },
+  { "name": "wheel rear right", "shape": "cylinder", "size": [0.5, 0.35], "position": [-1.35, 0.5, 0.95], "rotation": [90, 0, 0], "color": "#333333" },
+  { "name": "roof wheel", "shape": "cylinder", "size": [0.5, 0.3], "position": [-0.5, 2.25, 0], "rotation": [0, 0, 0], "color": "#333333" },
+
+  { "name": "hubcap front left", "shape": "cylinder", "size": [0.28, 0.04], "position": [1.35, 0.5, -1.13], "rotation": [90, 0, 0], "color": "#c0c0c0" },
+  { "name": "hubcap front right", "shape": "cylinder", "size": [0.28, 0.04], "position": [1.35, 0.5, 1.13], "rotation": [90, 0, 0], "color": "#c0c0c0" },
+  { "name": "hubcap rear left", "shape": "cylinder", "size": [0.28, 0.04], "position": [-1.35, 0.5, -1.13], "rotation": [90, 0, 0], "color": "#c0c0c0" },
+  { "name": "hubcap rear right", "shape": "cylinder", "size": [0.28, 0.04], "position": [-1.35, 0.5, 1.13], "rotation": [90, 0, 0], "color": "#c0c0c0" },
+  { "name": "hubcap roof", "shape": "cylinder", "size": [0.28, 0.04], "position": [-0.5, 2.405, 0], "rotation": [0, 0, 0], "color": "#c0c0c0" },
+
+  { "name": "windshield", "shape": "box", "size": [0.04, 0.5, 1.45], "position": [0.95, 1.75, 0], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+  { "name": "rear window", "shape": "box", "size": [0.04, 0.5, 1.45], "position": [-1.95, 1.75, 0], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+  { "name": "window front left", "shape": "box", "size": [1.2, 0.5, 0.04], "position": [0.2, 1.75, -0.85], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+  { "name": "window front right", "shape": "box", "size": [1.2, 0.5, 0.04], "position": [0.2, 1.75, 0.85], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+  { "name": "window rear left", "shape": "box", "size": [1.2, 0.5, 0.04], "position": [-1.2, 1.75, -0.85], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+  { "name": "window rear right", "shape": "box", "size": [1.2, 0.5, 0.04], "position": [-1.2, 1.75, 0.85], "rotation": [0, 0, 0], "color": "#a8d8f0" },
+
+  { "name": "headlight left", "shape": "box", "size": [0.06, 0.2, 0.4], "position": [2.2, 1.1, -0.65], "rotation": [0, 0, 0], "color": "#fff6cc" },
+  { "name": "headlight right", "shape": "box", "size": [0.06, 0.2, 0.4], "position": [2.2, 1.1, 0.65], "rotation": [0, 0, 0], "color": "#fff6cc" },
+  { "name": "tail light left", "shape": "box", "size": [0.06, 0.25, 0.3], "position": [-2.2, 1.1, -0.7], "rotation": [0, 0, 0], "color": "#e01010" },
+  { "name": "tail light right", "shape": "box", "size": [0.06, 0.25, 0.3], "position": [-2.2, 1.1, 0.7], "rotation": [0, 0, 0], "color": "#e01010" }
+]
