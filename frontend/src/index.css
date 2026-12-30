@@ -64,8 +64,8 @@ h2 {
   border-bottom: 1px solid var(--line);
 }
 
-.topbar button {
-  margin-left: auto; /* push it to the right */
+.topbar h1 {
+  margin-right: auto; /* push the buttons to the right */
 }
 
 .workspace {
@@ -451,6 +451,13 @@ input[type='color'] {
 @media (prefers-reduced-motion: reduce) {
   .blocks span:nth-child(n) {
     animation: none;
+  }
+}
+
+/* On a phone, the buttons in the top bar only show their icon. */
+@media (max-width: 500px) {
+  .topbar span {
+    display: none;
   }
 }
 

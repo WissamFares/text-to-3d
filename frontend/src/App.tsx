@@ -16,6 +16,7 @@ const MAX_UNDO = 20
 // One saved version of the model, to go back to with Undo.
 type Version = {
   pieces: Piece[]
+  original: Piece[] | null
   deleted: Piece[][]
   modelNumber: number
 }
@@ -42,6 +43,8 @@ async function fetchPieces(path: string, options?: RequestInit): Promise<Piece[]
 
 export default function App() {
   const [pieces, setPieces] = useState<Piece[] | null>(null)
+  // The model as it was loaded or generated, before any change. For Reset.
+  const [original, setOriginal] = useState<Piece[] | null>(null)
   // Removed with the Delete button. Every item is a group: the piece you deleted
   // is first, and then the pieces that were attached to it.
   const [deleted, setDeleted] = useState<Piece[][]>([])
@@ -63,14 +66,17 @@ export default function App() {
   // The empty list [] means: do this once, when the page opens.
   useEffect(() => {
     fetchPieces('/model')
-      .then(setPieces)
+      .then((model) => {
+        setPieces(model)
+        setOriginal(model)
+      })
       .catch((problem: Error) => setError(problem.message))
   }, [])
 
   // Saves the current model, so that Undo can bring it back. Call it before a change.
   function saveVersion() {
     if (!pieces) return
-    setHistory([...history, { pieces, deleted, modelNumber }].slice(-MAX_UNDO))
+    setHistory([...history, { pieces, original, deleted, modelNumber }].slice(-MAX_UNDO))
     editingRef.current = null
   }
 
@@ -78,12 +84,24 @@ export default function App() {
     const last = history[history.length - 1]
     setHistory(history.slice(0, -1))
     setPieces(last.pieces)
+    setOriginal(last.original)
     setDeleted(last.deleted)
     // The number is only different if we undo Generate. Then the camera moves.
     setModelNumber(last.modelNumber)
     setSelected(null)
     setError('')
     editingRef.current = null
+  }
+
+  // Every change makes a new list, so the same list means: nothing was changed.
+  const canReset = pieces !== original || deleted.length > 0
+
+  function handleReset() {
+    saveVersion()
+    setPieces(original)
+    setDeleted([])
+    setSelected(null)
+    setError('')
   }
 
   // Sends a request to the AI and shows the model it returns.
@@ -102,6 +120,7 @@ export default function App() {
       setSelected(null) // the list is new, so the old place may be wrong
       if (kind === 'generate') {
         setModelNumber((number) => number + 1)
+        setOriginal(newPieces)
         setDeleted([]) // those pieces belong to the old model
       }
       if (kind === 'edit') setChange('') // done, so empty the box
@@ -161,9 +180,23 @@ export default function App() {
       <header className="topbar">
         <Logo />
         <h1>Text to 3D</h1>
-        <button onClick={handleUndo} disabled={history.length === 0 || running !== null}>
+        <button
+          onClick={handleUndo}
+          disabled={history.length === 0 || running !== null}
+          title="Undo the last change"
+          aria-label="Undo"
+        >
           <Icon name="undo" />
-          Undo
+          <span>Undo</span>
+        </button>
+        <button
+          onClick={handleReset}
+          disabled={!canReset || running !== null}
+          title="Back to the original model"
+          aria-label="Reset"
+        >
+          <Icon name="reset" />
+          <span>Reset</span>
         </button>
       </header>
       <div className="workspace">

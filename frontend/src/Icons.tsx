@@ -58,6 +58,7 @@ export function CatDrawing() {
 // The line icons inside buttons. Each one is a single path in a 24 x 24 square.
 const PATHS = {
   undo: 'M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9',
+  reset: 'M5 5 V19 M20 12 H10 M14 7 L9 12 L14 17', // an arrow back to the start
   close: 'M6 6 L18 18 M18 6 L6 18',
   trash: 'M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16',
 }
