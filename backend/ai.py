@@ -13,7 +13,15 @@ from google.genai import types
 from google.genai._interactions_errors import APIConnectionError, APIError
 from pydantic import ValidationError
 
-from models import MAX_PIECES, MAX_POSITION, MAX_SIZE, explain_error, pieces_checker
+from models import (
+    MAX_PIECES,
+    MAX_POSITION,
+    MAX_SIZE,
+    Rod,
+    ai_pieces_checker,
+    explain_error,
+    rod_to_cylinder,
+)
 
 # Puts the values from backend/.env where os.getenv can find them.
 load_dotenv(Path(__file__).parent / ".env")
@@ -25,6 +33,14 @@ EXAMPLE = [
      "position": [0, 1, 0], "rotation": [0, 0, 0], "color": "#888888"},
     {"name": "sign", "shape": "box", "size": [0.8, 0.4, 0.05],
      "position": [0, 2.2, 0], "rotation": [0, 0, 0], "color": "#cc0000"},
+]
+
+# Two rods that share the elbow, so there is no gap.
+ARM_EXAMPLE = [
+    {"name": "upper arm", "shape": "rod", "start": [0, 1.4, 0.4],
+     "end": [0, 1.5, 0.8], "radius": 0.08, "color": "#888888"},
+    {"name": "forearm", "shape": "rod", "start": [0, 1.5, 0.8],
+     "end": [0, 2, 0.9], "radius": 0.08, "color": "#888888"},
 ]
 
 # The two roof sides meet at the top. The gable is a turned box, half hidden in
@@ -41,9 +57,10 @@ ROOF_EXAMPLE = [
 ]
 
 INSTRUCTIONS = f"""
-You build blocky 3D models from boxes and cylinders.
+You build blocky 3D models from boxes, cylinders and rods.
 The user describes something. Answer with a JSON list of pieces that looks like it.
-Every piece has exactly these fields: name, shape, size, position, rotation, color.
+A box or cylinder has these fields: name, shape, size, position, rotation, color.
+A rod has these fields: name, shape, start, end, radius, color.
 
 Space:
 - 1 unit = 1 meter. y is up. The ground is y = 0, and nothing goes below it.
@@ -55,23 +72,24 @@ Space:
 Shapes:
 - "box": size is [length along x, height along y, width along z].
 - "cylinder": size is [radius, height]. It stands along y.
+  Use it for wheels and other round parts that are not tilted.
   For the wheel of a car that points toward +x, use rotation [90, 0, 0].
+- "rod": a round bar from the point "start" [x, y, z] to the point "end" [x, y, z].
+  Use it for arms, legs, tails, branches and poles, and for every tilted cylinder.
+  It needs no size, position or rotation.
 
-Tilted pieces:
+Tilted boxes:
 - First choose the two end points. The center is halfway between them, and the
   length is the distance between them. Then find the angle A with these rules.
-- Turn a piece around one axis only.
-- A cylinder turned A degrees around z points along (-sin A, cos A, 0).
-  Around x, it points along (0, cos A, sin A).
+- Turn a box around one axis only.
 - A box turned A degrees around z: its length points along (cos A, sin A, 0).
   Around x: its width points along (0, -sin A, cos A).
-- Example: an arm from the shoulder (0, 1.4, 0.4) to the hand (0, 2, 1) is a
-  cylinder with center (0, 1.7, 0.7), height 0.85 and rotation [45, 0, 0].
 
 Rules:
 - Pieces must touch each other or the ground. Nothing floats, unless it should fly.
-- Connected parts, like arms, legs and tails, share end points: the next part
-  starts where the last one ends. Make them overlap by about 0.05.
+- Connected rods share exactly the same joint point: the "start" of the next rod
+  is the "end" of the last one. Where a rod joins a body, put its end about 0.05
+  inside the body. Other connected parts overlap by about 0.05.
 - Small details, like eyes, windows and lights: their outer face sticks out about
   0.02 from the surface, and also from any other piece in front of it.
 - Keep the whole model within about 8 meters. Scale large things down to fit.
@@ -82,6 +100,9 @@ Rules:
 
 Example for "a red sign on a pole":
 {json.dumps(EXAMPLE)}
+
+Example of a raised arm with an elbow:
+{json.dumps(ARM_EXAMPLE)}
 
 Example of a house with a two-sided roof:
 {json.dumps(ROOF_EXAMPLE)}
@@ -160,11 +181,14 @@ def check_answer(answer: str):
     try:
         # json.loads only reads data. It never runs anything the AI wrote.
         data = json.loads(answer)
-        return pieces_checker.validate_python(data), ""
+        pieces = ai_pieces_checker.validate_python(data)
     except json.JSONDecodeError as error:
         return None, f"The answer is not valid JSON: {error}"
     except ValidationError as error:
         return None, explain_error(error, data)
+
+    # The page only knows boxes and cylinders, so turn every rod into a cylinder.
+    return [rod_to_cylinder(p) if isinstance(p, Rod) else p for p in pieces], ""
 
 
 def generate_pieces(prompt: str):

@@ -10,6 +10,7 @@ from google.genai._interactions_errors import APIError, APITimeoutError
 
 import ai
 import main
+from models import ai_pieces_checker
 
 client = TestClient(main.app)
 
@@ -77,6 +78,27 @@ def test_bad_answer_is_retried_once(gemini, first_answer):
     assert len(gemini.requests) == 2
 
 
+def test_page_gets_a_rod_as_a_normal_cylinder(gemini):
+    rod = {"name": "pole", "shape": "rod", "start": [0, 0, 0], "end": [2, 0, 0],
+           "radius": 0.1, "color": "#ff0000"}
+    gemini.answers = [json.dumps([BOX, rod])]
+    assert generate().json() == [
+        BOX,
+        {"name": "pole", "shape": "cylinder", "size": [0.1, 2],
+         "position": [1, 0, 0], "rotation": [0, 0, -90], "color": "#ff0000"},
+    ]
+
+
+def test_bad_rod_is_explained_to_the_ai(gemini):
+    rod = {"name": "tail", "shape": "rod", "start": [1, 1, 1], "end": [1, 1, 1],
+           "radius": 0.1, "color": "#ff0000"}
+    gemini.answers = [json.dumps([BOX, rod]), GOOD]
+    assert generate().status_code == 200
+    message = gemini.requests[1]["input"]
+    assert "Piece 2 (tail): end is wrong." in message
+    assert "same point" in message
+
+
 def test_retry_tells_the_ai_what_is_wrong(gemini):
     gemini.answers = [BAD, GOOD]
     generate()
@@ -133,8 +155,9 @@ def test_longest_prompt_is_accepted(gemini):
 
 
 def test_example_follows_our_own_rules():
-    ai.pieces_checker.validate_python(ai.EXAMPLE)
-    ai.pieces_checker.validate_python(ai.ROOF_EXAMPLE)
+    ai_pieces_checker.validate_python(ai.EXAMPLE)
+    ai_pieces_checker.validate_python(ai.ARM_EXAMPLE)
+    ai_pieces_checker.validate_python(ai.ROOF_EXAMPLE)
 
 
 def test_roof_example_meets_and_covers_the_walls():
