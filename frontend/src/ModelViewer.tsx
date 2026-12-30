@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { createMat } from './mat'
 import type { Piece } from './types'
 
 // Turns one piece from the list into a Three.js object.
@@ -20,8 +21,23 @@ function createMesh(piece: Piece) {
     geometry = new THREE.CylinderGeometry(radius, radius, height, 48)
   }
 
-  const material = new THREE.MeshStandardMaterial({ color: piece.color })
+  const material = new THREE.MeshStandardMaterial({
+    color: piece.color,
+    // Push the sides back a tiny bit, so the edge lines don't flicker.
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  })
   const mesh = new THREE.Mesh(geometry, material)
+
+  // Thin gray lines on the edges. Light alone can't separate the sides of a
+  // black piece, and half-transparent gray is visible on black and on white.
+  mesh.add(
+    new THREE.LineSegments(
+      new THREE.EdgesGeometry(geometry, 30),
+      new THREE.LineBasicMaterial({ color: '#808080', transparent: true, opacity: 0.6 }),
+    ),
+  )
 
   const [x, y, z] = piece.position
   mesh.position.set(x, y, z)
@@ -88,7 +104,7 @@ function createOutline(mesh: THREE.Mesh) {
   const outline = new LineSegments2(
     new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(mesh.geometry, 30)),
     // Without depthTest, we also see the lines behind other pieces.
-    new LineMaterial({ color: '#ff8800', linewidth: 3, depthTest: false, transparent: true }),
+    new LineMaterial({ color: '#ff6b1a', linewidth: 3, depthTest: false, transparent: true }),
   )
   outline.renderOrder = 1 // draw it last, on top of everything
   return outline
@@ -97,8 +113,9 @@ function createOutline(mesh: THREE.Mesh) {
 // Frees the memory of everything inside an object.
 function disposeAll(parent: THREE.Object3D) {
   parent.traverse((object) => {
-    if (object instanceof THREE.Mesh) {
+    if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
       object.geometry.dispose()
+      object.material.map?.dispose() // the picture of a number on the mat
       object.material.dispose()
     }
   })
@@ -132,7 +149,7 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
 
     // Scene: the 3D world.
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#dfe6ec')
+    scene.background = new THREE.Color('#cbbfa8')
 
     // Camera: where we look from. resize and fitCamera set the rest.
     const camera = new THREE.PerspectiveCamera(45)
@@ -142,19 +159,19 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
     renderer.setPixelRatio(window.devicePixelRatio)
     container.appendChild(renderer.domElement)
 
-    // Lights: a soft light from everywhere, and a strong one like the sun.
-    scene.add(new THREE.HemisphereLight('#ffffff', '#888888', 2))
-    const sun = new THREE.DirectionalLight('#ffffff', 3)
-    sun.position.set(5, 8, 6)
+    // Lights: a soft one from everywhere, a strong "sun" and a weak one from
+    // behind. Every side of a box gets a different amount of light, and together
+    // they are just enough to make the top of a white box really white.
+    scene.add(new THREE.HemisphereLight('#ffffff', '#dadada', 1.77))
+    const sun = new THREE.DirectionalLight('#ffffff', 1.73)
+    sun.position.set(3, 8, 6)
     scene.add(sun)
+    const backLight = new THREE.DirectionalLight('#ffffff', 0.65)
+    backLight.position.set(-8, 2, -3)
+    scene.add(backLight)
 
-    // Ground: a plane is created standing up, so we lay it flat at y = 0.
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(20, 20),
-      new THREE.MeshStandardMaterial({ color: '#9aa5a0' }),
-    )
-    ground.rotation.x = -Math.PI / 2
-    scene.add(ground)
+    // Ground: a cutting mat with a line every meter.
+    scene.add(createMat())
 
     // The model: an empty group for now. Part 2 puts the pieces in it.
     const model = new THREE.Group()
@@ -173,7 +190,8 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
       renderer.setSize(clientWidth, clientHeight)
     }
     resize()
-    window.addEventListener('resize', resize)
+    const sizeWatcher = new ResizeObserver(resize) // runs when the <div> changes size
+    sizeWatcher.observe(container)
 
     // Draw again on every frame.
     renderer.setAnimationLoop(() => {
@@ -187,7 +205,7 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
     return () => {
       viewRef.current = null
       renderer.setAnimationLoop(null)
-      window.removeEventListener('resize', resize)
+      sizeWatcher.disconnect()
       controls.dispose()
       disposeAll(scene)
       renderer.dispose()
@@ -252,7 +270,7 @@ export default function ModelViewer({ pieces, modelNumber, selected, onSelect }:
     )
 
     // Shoot a line from the camera through the mouse. The first piece it hits
-    // is the one we clicked. "false" = ignore the outline inside a piece.
+    // is the one we clicked. "false" = ignore the lines inside a piece.
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(mouse, view.camera)
     const hits = raycaster.intersectObjects(view.model.children, false)

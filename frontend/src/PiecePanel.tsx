@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from './Icons'
 import { MAX_SIZE } from './types'
 import type { Piece } from './types'
 
@@ -20,10 +21,11 @@ type Props = {
   onEditStart: () => void // the user opens the color picker or enters a field
   onChange: (piece: Piece) => void
   onDelete: () => void
+  onClose: () => void
 }
 
 export default function PiecePanel(props: Props) {
-  const { piece, disabled, canDelete, onEditStart, onChange, onDelete } = props
+  const { piece, disabled, canDelete, onEditStart, onChange, onDelete, onClose } = props
   // What is typed in the size fields. We keep it as text, because while you type
   // it may not be a good number yet, for example "" or "0.".
   const [texts, setTexts] = useState(
@@ -39,33 +41,41 @@ export default function PiecePanel(props: Props) {
   }
 
   return (
-    <fieldset className="panel" disabled={disabled}>
-      <strong>{piece.name}</strong>
-      <label>
-        Color
+    <fieldset className="card panel" disabled={disabled}>
+      <div className="row">
+        <h2>Selected piece</h2>
+        <span className="badge">{piece.shape === 'box' ? 'Box' : 'Cylinder'}</span>
+        <button className="small close" onClick={onClose} aria-label="Clear the selection">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="row piece">
+        <strong className="name">{piece.name}</strong>
         <input
           type="color"
+          aria-label="Color"
           value={piece.color}
           onClick={onEditStart}
           onChange={(event) => onChange({ ...piece, color: event.target.value })}
         />
-      </label>
-      {SIZE_LABELS[piece.shape].map((label, index) => (
-        <label key={label}>
-          {label}
-          <input
-            type="number"
-            step="0.1"
-            value={texts[index]}
-            onFocus={onEditStart}
-            onChange={(event) => handleSize(index, event.target.value)}
-          />
-        </label>
-      ))}
-      {!texts.every(isGoodSize) && (
-        <span>A size must be above 0 and at most {MAX_SIZE}.</span>
-      )}
-      <button onClick={onDelete} disabled={!canDelete}>
+      </div>
+      <div className="sizes">
+        {SIZE_LABELS[piece.shape].map((label, index) => (
+          <label key={label}>
+            {label}
+            <input
+              type="number"
+              step="0.1"
+              value={texts[index]}
+              onFocus={onEditStart}
+              onChange={(event) => handleSize(index, event.target.value)}
+            />
+          </label>
+        ))}
+      </div>
+      {!texts.every(isGoodSize) && <p>A size must be above 0 and at most {MAX_SIZE}.</p>}
+      <button className="danger" onClick={onDelete} disabled={!canDelete}>
+        <Icon name="trash" />
         Delete
       </button>
     </fieldset>

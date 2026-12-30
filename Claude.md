@@ -23,7 +23,7 @@ STEPS
 4. Follow-up edits ("make the wheels bigger") and click-to-edit
    pieces
 5. Stitch design, GLB and STL downloads, tests, README, demo video
-Current step: 4 (done: edit with a sentence, edit by clicking, undo, restore deleted pieces); step 5 is next
+Current step: 5 (part 1, the Stitch design, is done; part 2, GLB and STL downloads, is next)
 
 HOW TO WORK WITH ME
 - One step at a time; don't start the next until I say so

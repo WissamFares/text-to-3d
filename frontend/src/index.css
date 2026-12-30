@@ -1,41 +1,98 @@
-body {
-  margin: 0;
-  font-family: sans-serif;
+/* The colors of the design. Use them with var(--name). */
+:root {
+  --ink: #1e1b18;
+  --ink-soft: #5c544b;
+  --paper: #faf6ee;
+  --paper-low: #f4efe4;
+  --white: #ffffff;
+  --line: #d4cbb9;
+  --sand: #eae3d4;
+  --sand-dark: #e0d7c6;
+  --sand-edge: #bfb6a4;
+  --orange: #ff6b1a;
+  --orange-edge: #c94b06;
+  --red: #c93428;
+  --red-edge: #8f1f16;
 }
 
-/* Title and form on top, the 3D view fills the rest of the window. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/20px 'Plus Jakarta Sans Variable', sans-serif;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: 'Rubik Variable', sans-serif;
+}
+
+h1 {
+  font-size: 20px;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+/* ---- Page layout: a bar on top, then the sidebar next to the 3D view ---- */
+
 #root {
   height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-h1,
-form,
-p {
-  margin: 8px 16px;
-}
-
-form {
+.topbar {
+  flex: none;
+  height: 56px;
+  padding: 0 16px;
   display: flex;
+  align-items: center;
   gap: 8px;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
 }
 
-input {
-  flex: 1;
+.topbar button {
+  margin-left: auto; /* push it to the right */
 }
 
-/* Keep this line's space even when it is empty, so the 3D view does not jump. */
-p {
-  min-height: 1.2em;
-}
-
-/* The 3D view, with the panel on top of it. The panel takes no space from the
-   view, so opening it does not move the model. */
-.stage {
+.workspace {
   flex: 1;
   min-height: 0;
-  position: relative;
+  display: flex;
+}
+
+.sidebar {
+  flex: none;
+  width: 340px;
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--paper-low);
+  border-right: 1px solid var(--line);
+}
+
+.stage {
+  flex: 1;
+  min-width: 0;
+  position: relative; /* the cards over the 3D view are placed inside it */
+  overflow: hidden;
+  container-type: inline-size; /* so that @container below can measure it */
+  background: #cbbfa8; /* the same color as in ModelViewer.tsx */
 }
 
 .viewer {
@@ -43,67 +100,380 @@ p {
   overflow: hidden;
 }
 
-.panel {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 180px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: white;
-  border: 1px solid gray;
-}
-
-.panel label {
-  display: flex;
-  justify-content: space-between;
-}
-
-.panel input {
-  flex: none;
-  width: 80px;
-}
-
 .viewer canvas {
   display: block;
 }
 
-/* The deleted pieces, at the top left of the 3D view. */
-.deleted {
+/* ---- Buttons, cards and text boxes ---- */
+
+/* A button looks like a block: its bottom edge is thicker. */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--sand);
+  border: 1px solid var(--sand-edge);
+  border-bottom-width: 4px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  background: var(--sand-dark);
+}
+
+/* Pressed: the thick edge gets thinner and the button moves down. */
+button:active:enabled {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary,
+button.primary:hover:enabled {
+  background: var(--orange);
+  border-color: var(--orange-edge);
+}
+
+button.danger,
+button.danger:hover:enabled {
+  color: var(--white);
+  background: var(--red);
+  border-color: var(--red-edge);
+}
+
+button.small {
+  padding: 4px 8px;
+  border-bottom-width: 2px;
+  font-size: 12px;
+}
+
+/* A clear ring for people who use the keyboard. */
+:focus-visible {
+  outline: 2px solid var(--orange-edge);
+  outline-offset: 2px;
+}
+
+.card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-bottom-width: 4px;
+  border-radius: 10px;
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+textarea,
+input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--paper-low);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 14px/20px 'Plus Jakarta Sans Variable', sans-serif;
+  resize: none;
+}
+
+textarea::placeholder {
+  color: var(--ink-soft);
+}
+
+.examples {
+  padding-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.examples span {
+  grid-column: 1 / -1; /* the title uses the whole row */
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.examples button {
+  padding: 8px 4px;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  background: var(--paper-low);
+  border-color: var(--line);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.error {
+  padding: 12px;
+  color: #7a1810;
+  background: #fde8e6;
+  border: 1px solid var(--red);
+  border-radius: 10px;
+}
+
+/* ---- Cards over the 3D view ---- */
+
+.panel {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 16px;
+  right: 16px;
+  width: 288px;
+  margin: 0;
+  border: 2px solid var(--orange);
+  border-bottom-width: 4px;
 }
 
-.deleted ul {
-  width: 220px;
-  max-height: 240px;
-  overflow-y: auto; /* a long list scrolls */
-  margin: 4px 0 0;
-  padding: 8px;
-  list-style: none;
-  background: white;
-  border: 1px solid gray;
-}
-
-.deleted li {
+.row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 0;
+}
+
+.badge {
+  padding: 2px 8px;
+  background: var(--orange);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panel .close {
+  margin-left: auto;
+  padding: 4px;
+}
+
+.piece {
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--paper-low);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* Long names go to the next line instead of out of the card. */
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+input[type='color'] {
+  flex: none;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.sizes {
+  display: flex;
+  gap: 8px;
+}
+
+.sizes label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sizes input {
+  padding: 4px 8px;
+  font: 500 13px/20px 'Red Hat Mono Variable', monospace;
+}
+
+.deleted {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1; /* above the hint */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.deleted > button {
+  background: var(--white);
+  border-color: var(--line);
+}
+
+.deleted .card {
+  width: 288px;
+  padding: 12px;
+  gap: 8px;
+}
+
+.deleted ul {
+  max-height: 200px;
+  overflow-y: auto; /* a long list scrolls */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deleted li {
+  padding: 4px;
+}
+
+.deleted li button {
+  margin-left: auto;
 }
 
 .dot {
   flex: none;
   width: 12px;
   height: 12px;
-  border: 1px solid gray;
+  border: 1px solid #8b8072;
   border-radius: 50%;
 }
 
-.name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere; /* break a very long name */
+.hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 4px 12px;
+  text-align: center;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+  pointer-events: none; /* the mouse goes through it, to the 3D view */
+}
+
+/* When the 3D view is narrow, the hint goes above the Deleted button. */
+@container (max-width: 660px) {
+  .hint {
+    bottom: 68px;
+  }
+
+  .deleted ul {
+    max-height: 110px;
+  }
+}
+
+/* ---- The blocks that stack up while the AI works ---- */
+
+.building {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: 260px;
+  align-items: center;
+  text-align: center;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column-reverse; /* the first block is at the bottom */
+  align-items: center;
+}
+
+.blocks span {
+  width: 44px;
+  height: 20px;
+  background: #6e8c75;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  animation: drop 3s infinite;
+}
+
+.blocks span:nth-child(2) {
+  background: var(--sand);
+  animation-name: drop-2;
+}
+
+.blocks span:nth-child(3) {
+  background: var(--orange);
+  animation-name: drop-3;
+}
+
+.blocks span:nth-child(4) {
+  background: var(--white);
+  animation-name: drop-4;
+}
+
+/* Every block falls a bit later than the one below it, and they all fade
+   together at the end. "0%, 20%" means: from the start until 20%. */
+@keyframes drop {
+  0% { opacity: 0; transform: translateY(-40px); }
+  10%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes drop-2 {
+  0%, 20% { opacity: 0; transform: translateY(-40px); }
+  30%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes drop-3 {
+  0%, 40% { opacity: 0; transform: translateY(-40px); }
+  50%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes drop-4 {
+  0%, 60% { opacity: 0; transform: translateY(-40px); }
+  70%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+/* Some people turn off movement in their system settings: show a still stack.
+   ":nth-child(n)" means every block. Without it, the rules above would win. */
+@media (prefers-reduced-motion: reduce) {
+  .blocks span:nth-child(n) {
+    animation: none;
+  }
+}
+
+/* ---- Narrow windows: the sidebar goes above the 3D view ---- */
+
+@media (max-width: 800px) {
+  #root {
+    height: auto;
+  }
+
+  .workspace {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    overflow: visible;
+    border-right: none;
+  }
+
+  .stage {
+    flex: none;
+    height: 75vh;
+    min-height: 560px;
+  }
 }

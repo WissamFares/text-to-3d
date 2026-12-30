@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import Building from './Building'
 import DeletedPanel from './DeletedPanel'
+import { Icon, Logo } from './Icons'
 import ModelViewer from './ModelViewer'
 import PiecePanel from './PiecePanel'
+import Sidebar from './Sidebar'
 import { MAX_PIECES } from './types'
 import type { Piece } from './types'
 
@@ -104,16 +106,6 @@ export default function App() {
     setRunning(null)
   }
 
-  function handleGenerate(event: FormEvent) {
-    event.preventDefault() // stop the browser from reloading the page
-    askAI('generate', { prompt })
-  }
-
-  function handleApply(event: FormEvent) {
-    event.preventDefault()
-    askAI('edit', { prompt: change, pieces })
-  }
-
   // Puts a changed piece in the place of the selected one.
   function changePiece(newPiece: Piece) {
     if (newStepRef.current) saveVersion()
@@ -139,70 +131,65 @@ export default function App() {
 
   return (
     <>
-      <h1>Text to 3D</h1>
-      <form onSubmit={handleGenerate}>
-        <input
-          value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
-          maxLength={500}
-          placeholder="Describe something, for example: a red tractor"
-          aria-label="Describe a model"
-        />
-        <button disabled={loading || running !== null || !prompt.trim()}>
-          {running === 'generate' ? 'Generating...' : 'Generate'}
-        </button>
-      </form>
-      <form onSubmit={handleApply}>
-        <input
-          value={change}
-          onChange={(event) => setChange(event.target.value)}
-          maxLength={500}
-          placeholder="Ask for a change, for example: make the roof blue"
-          aria-label="Ask for a change"
-        />
-        <button disabled={!pieces || running !== null || !change.trim()}>
-          {running === 'edit' ? 'Applying...' : 'Apply'}
-        </button>
-        <button
-          type="button" // without this, a button in a form sends the form
-          onClick={handleUndo}
-          disabled={history.length === 0 || running !== null}
-        >
+      <header className="topbar">
+        <Logo />
+        <h1>Text to 3D</h1>
+        <button onClick={handleUndo} disabled={history.length === 0 || running !== null}>
+          <Icon name="undo" />
           Undo
         </button>
-      </form>
-      <p>{loading ? 'Loading...' : error}</p>
-      {pieces && (
-        <div className="stage">
-          <ModelViewer
-            pieces={pieces}
-            modelNumber={modelNumber}
-            selected={selected}
-            onSelect={setSelected}
-          />
-          {deleted.length > 0 && (
-            <DeletedPanel
-              deleted={deleted}
-              disabled={running !== null || pieces.length >= MAX_PIECES}
-              onRestore={restorePiece}
-            />
+      </header>
+      <div className="workspace">
+        <Sidebar
+          prompt={prompt}
+          onPrompt={setPrompt}
+          change={change}
+          onChange={setChange}
+          running={running}
+          hasModel={pieces !== null}
+          loading={loading}
+          error={error}
+          onGenerate={() => askAI('generate', { prompt })}
+          onApply={() => askAI('edit', { prompt: change, pieces })}
+        />
+        <main className="stage">
+          {loading && <p className="hint">Loading...</p>}
+          {pieces && (
+            <>
+              <ModelViewer
+                pieces={pieces}
+                modelNumber={modelNumber}
+                selected={selected}
+                onSelect={setSelected}
+              />
+              <p className="hint">Drag to rotate, scroll to zoom, click a piece to edit</p>
+              {deleted.length > 0 && (
+                <DeletedPanel
+                  deleted={deleted}
+                  disabled={running !== null || pieces.length >= MAX_PIECES}
+                  onRestore={restorePiece}
+                />
+              )}
+              {selected !== null && (
+                // "key" gives every selected piece a fresh panel with its own numbers.
+                <PiecePanel
+                  key={selected}
+                  piece={pieces[selected]}
+                  disabled={running !== null}
+                  canDelete={pieces.length > 1}
+                  onEditStart={() => {
+                    newStepRef.current = true
+                  }}
+                  onChange={changePiece}
+                  onDelete={deletePiece}
+                  onClose={() => setSelected(null)}
+                />
+              )}
+            </>
           )}
-          {selected !== null && (
-            // "key" gives every selected piece a fresh panel with its own numbers.
-            <PiecePanel
-              key={selected}
-              piece={pieces[selected]}
-              disabled={running !== null}
-              canDelete={pieces.length > 1}
-              onEditStart={() => {
-                newStepRef.current = true
-              }}
-              onChange={changePiece}
-              onDelete={deletePiece}
-            />
-          )}
-        </div>
-      )}
+          {running && <Building />}
+        </main>
+      </div>
     </>
   )
 }
