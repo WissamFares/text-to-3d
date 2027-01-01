@@ -4,9 +4,6 @@ Describe something in plain English and get a blocky 3D model that you can rotat
 
 ![The app with a black SUV and the panel that edits a piece](docs/images/app.png)
 
-<!-- When the video is ready, replace the next line with: **[Watch the demo video](LINK)** -->
-*Demo video: coming soon.*
-
 ## Features
 
 - **Create:** write a sentence, like "a friendly robot waving", and the AI builds the model.
