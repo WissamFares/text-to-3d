@@ -5,6 +5,7 @@ import type { Piece, Vec3 } from './types.ts'
 
 const SMALL = 0.001 // 1 mm: closer than this counts as touching
 const ON_GROUND = 0.01 // the same, for standing on the ground
+const OVERLAP = 0.01 // how deep a piece goes into its parent to touch it again
 
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
@@ -145,6 +146,37 @@ function getNewY(oldPiece: Piece, newPiece: Piece) {
   return y
 }
 
+// The space between a piece and its parent in each direction of the parent.
+// 0 or less means no space. They touch if there is no space in any direction.
+function getGaps(piece: Piece, parent: Piece) {
+  const toParent = getRotation(parent).invert()
+  const center = new Vector3(...piece.position)
+    .sub(new Vector3(...parent.position))
+    .applyQuaternion(toParent)
+  const fromParent = toParent.clone().multiply(getRotation(piece)).invert()
+  return AXES.map((axis) => {
+    const reach = getReach(piece, axis.clone().applyQuaternion(fromParent))
+    const distance = center.dot(axis)
+    return { gap: Math.abs(distance) - getReach(parent, axis) - reach, distance, reach }
+  })
+}
+
+// If a piece touched its parent and a resize pulled them apart, this moves it back
+// just enough. A wheel under a car goes straight up.
+function keepTouching(oldPiece: Piece, newPiece: Piece, parent: Piece): Piece {
+  const touched = getGaps(oldPiece, parent).every(({ gap }) => gap <= SMALL)
+  const gaps = getGaps(newPiece, parent)
+  if (!touched || gaps.every(({ gap }) => gap <= SMALL)) return newPiece
+
+  const moves = gaps.map(({ gap, distance, reach }) =>
+    gap > SMALL ? -Math.sign(distance) * (gap + Math.min(OVERLAP, reach)) : 0,
+  )
+  const position = new Vector3(...moves)
+    .applyQuaternion(getRotation(parent))
+    .add(new Vector3(...newPiece.position))
+  return { ...newPiece, position: tidy(position.toArray()) as Vec3 }
+}
+
 function isInsideLimits(piece: Piece) {
   return (
     piece.size.every((size) => size > 0 && size <= MAX_SIZE) &&
@@ -166,10 +198,12 @@ export function resizePiece(
   const [x, , z] = oldPiece.position
   newPiece.position = tidy([x, getNewY(oldPiece, newPiece), z]) as Vec3
 
-  const newPieces = [...pieces]
-  newPieces[index] = newPiece
-
   const parents = findParents(pieces)
+  const itsOwnParent = parents[index]
+  const newPieces = [...pieces]
+  newPieces[index] =
+    itsOwnParent === null ? newPiece : keepTouching(oldPiece, newPiece, pieces[itsOwnParent])
+
   function updateAttached(parent: number) {
     parents.forEach((itsParent, i) => {
       if (itsParent !== parent) return

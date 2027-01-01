@@ -53,7 +53,47 @@ test('a wheel with a bigger radius stands on the ground, and the rim follows', (
   near(get('hubcap front right').position, [1.35, 1, 1.13])
   near(get('hubcap front right').size, [0.56, 0.04])
   const smaller = resize(SUV, 'wheel front right', 0, 0.25)
-  near(smaller('wheel front right').position, [1.35, 0.25, 0.95])
+  near(smaller('wheel front right').position, [1.35, 0.31, 0.95]) // up, to touch the car
+})
+
+test('a small wheel goes straight up to touch the car again, and the rim follows', () => {
+  const get = resize(SUV, 'wheel rear right', 0, 0.2)
+  near(get('wheel rear right').position, [-1.35, 0.36, 0.95]) // the body starts at 0.55
+  near(get('hubcap rear right').position, [-1.35, 0.36, 1.13])
+  near(get('hubcap rear right').size, [0.112, 0.04])
+  assert.deepEqual(get('body'), SUV[0])
+})
+
+test('a wheel that still touches the car stays on the ground', () => {
+  for (const radius of [0.3, 0.5, 1]) {
+    const get = resize(SUV, 'wheel rear right', 0, radius)
+    near(get('wheel rear right').position, [-1.35, radius, 0.95])
+    near(get('hubcap rear right').position, [-1.35, radius, 1.13])
+  }
+  // Back to 0.5: every number of every piece is the same as before.
+  const index = SUV.findIndex((piece) => piece.name === 'wheel rear right')
+  assert.deepEqual(resizePiece(SUV, index, 0, 0.5), SUV)
+})
+
+test('a piece on the side goes sideways to touch its parent again', () => {
+  for (const turn of [0, 90]) {
+    // The second time, everything is turned, so the side points to -z.
+    const place = (x: number): Vec3 => (turn ? [0, 1, -x] : [x, 1, 0])
+    const pieces = [
+      box('body', [2, 2, 2], [0, 1, 0], undefined, [0, turn, 0]),
+      box('arm', [1, 0.4, 0.4], place(1.5), 'body', [0, turn, 0]),
+    ]
+    near(resize(pieces, 'arm', 0, 0.4)('arm').position, place(1.19))
+    near(resize(pieces, 'arm', 0, 2)('arm').position, place(1.5))
+  }
+})
+
+test('a piece that did not touch its parent is not pulled to it', () => {
+  const pieces = [
+    box('body', [2, 1, 2], [0, 2, 0]),
+    cylinder('wheel', [0.5, 0.3], [0, 0.5, 0], 'body', [90, 0, 0]), // 0.5 below
+  ]
+  near(resize(pieces, 'wheel', 0, 0.2)('wheel').position, [0, 0.2, 0])
 })
 
 test('a rim through the whole wheel gets longer on both sides', () => {
